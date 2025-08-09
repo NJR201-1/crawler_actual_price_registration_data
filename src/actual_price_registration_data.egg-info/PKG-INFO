@@ -69,7 +69,7 @@ Description-Content-Type: text/markdown
     docker build -f with.env.Dockerfile -t linsamtw/tibame_crawler:0.0.5 .
     docker build -f with.env.Dockerfile -t linsamtw/tibame_crawler:0.0.6 .
     docker buildx build -f with.env.Dockerfile --platform linux/arm64 -t linsamtw/tibame_crawler:0.0.6.arm64 .
-    docker build -f with.env.Dockerfile -t candice2025/tibameproject_crawler:0.0.1 .
+    docker build -f with.env.Dockerfile -t candice2025/tibameproject_crawler:0.0.7 .
     docker build -f prod.with.env.Dockerfile -t linsamtw/tibame_crawler:0.0.8.composer .
     docker build -f with.env.Dockerfile -t linsamtw/tibame_crawler:0.0.9 .
 
@@ -82,7 +82,7 @@ Description-Content-Type: text/markdown
     docker push linsamtw/tibame_crawler:0.0.5
     docker push linsamtw/tibame_crawler:0.0.6
     docker push linsamtw/tibame_crawler:0.0.6.arm64
-    docker push candice2025/tibameproject_crawler:0.0.1
+    docker push candice2025/tibameproject_crawler:0.0.6
     docker push linsamtw/tibame_crawler:0.0.8.composer
     docker push linsamtw/tibame_crawler:0.0.9
 
@@ -126,7 +126,7 @@ Description-Content-Type: text/markdown
     docker compose -f docker-compose-producer-network.yml up -d
     DOCKER_IMAGE_VERSION=0.0.3 docker compose -f docker-compose-producer-network-version.yml up -d
     DOCKER_IMAGE_VERSION=0.0.5 docker compose -f docker-compose-producer-network-version.yml up -d
-    DOCKER_IMAGE_VERSION=0.0.2 docker compose -f docker-compose-producer-duplicate-network-version.yml up -d
+    DOCKER_IMAGE_VERSION=0.0.1 docker compose -f docker-compose-producer-duplicate-network-version.yml up -d
 
 #### 查看 docker container 狀況
 
@@ -216,10 +216,10 @@ http://127.0.0.1:9000
 	docker swarm leave --force
 
 ## deploy-crawler:
-	DOCKER_IMAGE_VERSION=0.0.1 docker stack deploy --with-registry-auth -c docker-compose-worker-network-version-swarm.yml crawler
+	DOCKER_IMAGE_VERSION=0.0.6 docker stack deploy --with-registry-auth -c docker-compose-worker-network-version-swarm.yml crawler
 
 ## 發送任務:
-	DOCKER_IMAGE_VERSION=0.0.1 docker stack deploy --with-registry-auth -c docker-compose-producer-duplicate-network-version.yml crawler
+	DOCKER_IMAGE_VERSION=0.0.2 docker stack deploy --with-registry-auth -c docker-compose-producer-duplicate-network-version.yml crawler
 
 ## 部屬 API:
 	DOCKER_IMAGE_VERSION=0.0.1 docker stack deploy --with-registry-auth -c docker-compose-api-network-version-swarm.yml api

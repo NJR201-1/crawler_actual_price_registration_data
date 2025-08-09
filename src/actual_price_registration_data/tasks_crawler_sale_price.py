@@ -107,11 +107,11 @@ def crawler_actual_sale_price(city:str):
     SECONDS_DELAY = 5 # 等待網頁載入的秒數
     REQUEST_TIMEOUT = 60 # requests 的逾時時間
     DIRECTORY = 'data'
-    PATH_CITIES_FILE = os.environ.get(
-        "CITIES_FILE_PATH", 
-        '/actual_price_registration_data/cities.json'
-    )
-    #PATH_CITIES_FILE = '/home/pinyu/destination/crawler_actual_price_registration_data/cities.json'  # 城市與行政區資料檔案
+    # PATH_CITIES_FILE = os.environ.get(
+    #     "CITIES_FILE_PATH", 
+    #     '/actual_price_registration_data/cities.json'
+    # )
+    PATH_CITIES_FILE = '/home/pinyu/destination/crawler_actual_price_registration_data/cities.json'  # 城市與行政區資料檔案
     URL_INDEX = 'https://lvr.land.moi.gov.tw/jsp/list.jsp'
 
     year = datetime.now().year - 1911  # 民國年
@@ -230,21 +230,34 @@ def crawler_actual_sale_price(city:str):
 
     # ref: https://www.selenium.dev/selenium/docs/api/py/webdriver_chromium/selenium.webdriver.chromium.webdriver.html
     # 啟用 Performance Log
-    options = uc.ChromeOptions()
-    options.add_argument('--headless=new')  # ✅ 新版 headless 模式，舊的會崩
-    options.add_argument('--disable-gpu')
-    options.add_argument('--no-sandbox')
-    options.add_argument('--disable-blink-features=AutomationControlled')
-    options.add_argument('--disable-dev-shm-usage')
-    options.set_capability('goog:loggingPrefs', {'performance': 'ALL'})
+    def get_driver():
+        options = uc.ChromeOptions()
+        options.add_argument('--headless=new')
+        options.add_argument('--disable-gpu')
+        options.add_argument('--no-sandbox')
+        options.add_argument('--disable-blink-features=AutomationControlled')
+        options.add_argument('--disable-dev-shm-usage')
+        options.set_capability('goog:loggingPrefs', {'performance': 'ALL'})
+        return uc.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+    
+    # options = uc.ChromeOptions()
+    # options.add_argument('--headless=new')  # ✅ 新版 headless 模式，舊的會崩
+    # options.add_argument('--disable-gpu')
+    # options.add_argument('--no-sandbox')
+    # options.add_argument('--disable-blink-features=AutomationControlled')
+    # options.add_argument('--disable-dev-shm-usage')
+    # options.set_capability('goog:loggingPrefs', {'performance': 'ALL'})
 
-    # options.add_argument('--headless') # 可選
+    # # options.add_argument('--headless') # 可選
     # driver_path = ChromeDriverManager().install()
     # service = Service(driver_path)
-    driver = uc.Chrome(
-        service=Service(ChromeDriverManager().install()),
-        options=options
-    )
+    # driver = uc.Chrome(
+    #     service=Service(ChromeDriverManager().install()),
+    #     options=options
+    # )
+    driver = get_driver()
+
+    # driver = uc.Chrome(options=options)
 
     # 啟用 Network domain 並設定要阻擋的 URL
     driver.execute_cdp_cmd("Network.enable", {})
