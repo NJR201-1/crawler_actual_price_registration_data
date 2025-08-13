@@ -196,7 +196,7 @@ http://127.0.0.1:9000
 	docker network create --scope=swarm --driver=overlay --attachable my_swarm_network
 
 ## deploy-mysql:
-	docker stack deploy --with-registry-auth -c mysql.yml mysql
+	docker stack ps mysql
 	docker stack deploy --with-registry-auth -c mysql-gce.yml mysql
 
 ## deploy-rabbitmq:

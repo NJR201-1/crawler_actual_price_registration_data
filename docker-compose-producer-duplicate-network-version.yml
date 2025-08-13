@@ -4,7 +4,7 @@ services:
   producer_crawler_sale_price:  # 定義一個服務，名稱為 crawler_sale_price 
     image: candice2025/tibameproject_crawler:${DOCKER_IMAGE_VERSION}  # 使用的映像檔名稱與標籤（版本）
     hostname: "producer_crawler_sale_price"  # 設定 hostname = producer_crawler_sale_price
-    command: python3 src/actual_price_registration_data/producer_crawler_sale_price.py
+    command: pipenv run python3 src/actual_price_registration_data/producer_crawler_sale_price.py
     # 添加 env_file 配置
     env_file:
       - .env

@@ -20,7 +20,7 @@ app = Celery(
     "task",
     # 只包含 tasks.py 裡面的程式, 才會成功執行
     include=[
-        "actual_price_registration_data.tasks_crawler_sale_price",
+        "actual_price_registration_data.tasks_upload_sale_price",
     ],
     # 連線到 rabbitmq,
     # pyamqp://user:password@127.0.0.1:5672/

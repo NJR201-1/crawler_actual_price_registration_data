@@ -3,7 +3,7 @@ import json
 from loguru import logger  # 日誌工具，用來輸出 log 訊息
 import requests
 from sqlalchemy import create_engine  # 建立資料庫連線的工具（SQLAlchemy）
-from sqlalchemy import BigInteger,Integer, Column, Date, Float, MetaData, String, Table, Boolean  # SQLAlchemy 的資料型別
+from sqlalchemy import BigInteger,Integer, Column, Date, Float, MetaData, String, Table, Boolean, text, inspect  # SQLAlchemy 的資料型別
 from sqlalchemy.dialects.mysql import (
     insert,
 )  # 專用於 MySQL 的 insert 語法，可支援 on_duplicate_key_update
@@ -21,6 +21,7 @@ def upload_data_to_mysql(df: pd.DataFrame):
     # 格式：mysql+pymysql://使用者:密碼@主機:port/資料庫名稱
     # 上傳到 mydb, 同學可切換成自己的 database
     address = f"mysql+pymysql://{MYSQL_ACCOUNT}:{MYSQL_PASSWORD}@{MYSQL_HOST}:{MYSQL_PORT}/actual_price_registration_data"
+      
 
     # 建立 SQLAlchemy 引擎物件
     #engine = create_engine(address)
@@ -39,6 +40,14 @@ def upload_data_to_mysql(df: pd.DataFrame):
             "autocommit": True,         # Prevent hanging transactions
         }
     )
+
+    # 測試連線
+    try:
+        with engine.connect() as conn:
+            result = conn.execute(text("SELECT 1"))
+            print("✅ 資料庫連線成功")
+    except Exception as e:
+        print(f"❌ 資料庫連線失敗: {e}")
 
     # 定義資料表結構，對應到 MySQL 中的 stock_price_table 表
     metadata = MetaData()
@@ -109,7 +118,8 @@ def upload_data_to_mysql(df: pd.DataFrame):
 
         # 執行 SQL 語句，寫入資料庫
         with engine.begin() as conn:
-            conn.execute(update_stmt)
+            result = conn.execute(update_stmt)
+            print(f"Rows affected: {result.rowcount}")
 
 
 # 註冊 task, 有註冊的 task 才可以變成任務發送給 rabbitmq
@@ -198,7 +208,7 @@ def crawler_get_data(city: str):
             # # 字串處理
             # ndjson_content1 = re.sub(r'[\[\]]', '', sale_price_history) 
             # ndjson_content2 = re.sub(r'\},\{', '}\n{', ndjson_content1)
-            df = pd.DataFrame(sale_price_history)
+            df = pd.DataFrame(sale_price_history[:3])
         # 1. 重新命名欄位（根據你的 column_mapping）
             df.rename(columns=column_mapping, inplace=True)
 
@@ -209,9 +219,10 @@ def crawler_get_data(city: str):
                     df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0).astype(int)
 
             #df = pd.DataFrame(sale_price_history)
-        print(df)
-        upload_data_to_mysql(df)
-        logger.info(f"uploading {city['name']} - {district['name']}")
+            print(df)
+            upload_data_to_mysql(df)
+            break
+        #logger.info(f"uploading {city['name']} - {district['name']}")
 
     # for city in cities[0]:
     #     for district in city['districts']:
