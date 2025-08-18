@@ -10,7 +10,7 @@ from actual_price_registration_data.config import MYSQL_ACCOUNT, MYSQL_HOST, MYS
 # 建立連接到 MySQL 資料庫的函式，回傳一個 SQLAlchemy 的連線物件
 def get_mysql_historysaledata_conn() -> engine.base.Connection:
     # 組成資料庫連線字串，使用 pymysql 作為 driver
-    address = f"mysql+pymysql://{MYSQL_ACCOUNT}:{MYSQL_PASSWORD}@{MYSQL_HOST}:{MYSQL_PORT}/actual-price-registration-data"
+    address = f"mysql+pymysql://{MYSQL_ACCOUNT}:{MYSQL_PASSWORD}@{MYSQL_HOST}:{MYSQL_PORT}/actual_price_registration_data"
     engine = create_engine(address)  # 建立 SQLAlchemy 引擎
     connect = engine.connect()  # 建立實際連線
     return connect  # 回傳連線物件
@@ -27,7 +27,7 @@ def read_root():
 
 
 # 定義取得台灣房屋銷售價格的 API 路由 !!!未更新
-@app.get("/taiwan_house_sale_price")
+@app.get("/actual_price_registration_data")
 def taiwan_house_sale_price(
     city: str = "",  # 股票代號（可透過 URL query string 傳入）
     # start_date: str = "",  # 查詢起始日期（格式：YYYY-MM-DD）

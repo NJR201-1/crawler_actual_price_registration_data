@@ -14,13 +14,18 @@ logger.info(
     RABBITMQ_PORT: {RABBITMQ_PORT}
     WORKER_ACCOUNT: {WORKER_ACCOUNT}
     WORKER_PASSWORD: {WORKER_PASSWORD}
+    # test for mysql
+    MYSQL_HOST=127.0.0.1
+    MYSQL_PORT=3306
+    MYSQL_ACCOUNT=root
+    MYSQL_PASSWORD=test
 """
 )
 app = Celery(
     "task",
     # 只包含 tasks.py 裡面的程式, 才會成功執行
     include=[
-        "actual_price_registration_data.tasks_crawler_sale_price",
+        "actual_price_registration_data.tasks_upload_sale_data",
     ],
     # 連線到 rabbitmq,
     # pyamqp://user:password@127.0.0.1:5672/

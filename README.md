@@ -60,7 +60,7 @@
     docker build -f with.env.Dockerfile -t linsamtw/tibame_crawler:0.0.5 .
     docker build -f with.env.Dockerfile -t linsamtw/tibame_crawler:0.0.6 .
     docker buildx build -f with.env.Dockerfile --platform linux/arm64 -t linsamtw/tibame_crawler:0.0.6.arm64 .
-    docker build -f with.env.Dockerfile -t candice2025/tibameproject_crawler:0.0.7 .
+    docker build -f with.env.Dockerfile -t candice2025/tibameproject_crawler:0.0.15 .
     docker build -f prod.with.env.Dockerfile -t linsamtw/tibame_crawler:0.0.8.composer .
     docker build -f with.env.Dockerfile -t linsamtw/tibame_crawler:0.0.9 .
 
@@ -196,7 +196,7 @@ http://127.0.0.1:9000
 	docker network create --scope=swarm --driver=overlay --attachable my_swarm_network
 
 ## deploy-mysql:
-	docker stack ps mysql
+	docker stack deploy --with-registry-auth -c mysql.yml mysql
 	docker stack deploy --with-registry-auth -c mysql-gce.yml mysql
 
 ## deploy-rabbitmq:

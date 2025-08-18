@@ -34,7 +34,7 @@ def upload_data_to_mysql(df: pd.DataFrame):
     sale_price_table = Table(
         "HouseSalePrice",
         metadata,
-        Column("total_price", Integer, primary_key=True),              # tp 總價
+        Column("total_price", BigInteger, primary_key=True),              # tp 總價
         Column("town_code", String(50), primary_key=True),             # town 鄉鎮市區代碼
         Column("total_price_unit", BigInteger),                        # punit 總價單位
         Column("unit_price_unit", Integer),                            # tunit 單價單位
@@ -42,8 +42,8 @@ def upload_data_to_mysql(df: pd.DataFrame):
         Column("transaction_type", String(50)),                        # type 交易類型
         Column("total_floors", Integer),                               # r 總樓層數
         Column("total_transfer_area", Integer),                        # p 建物移轉總面積
-        Column("note", String(50)),                                    # note 備註
-        Column("transfer_area", Float),                                # s 建物移轉面積
+        Column("note", String(200)),                                    # note 備註
+        Column("transfer_area", String(20)),                                # s 建物移轉面積
         Column("registration_id", String(50)),                         # reid 實價登錄編號
         Column("price_message", String(50)),                           # msg 價格說明
         Column("parking_price", Integer),                              # g 車位總價
@@ -51,7 +51,7 @@ def upload_data_to_mysql(df: pd.DataFrame):
         Column("latitude", Float),                                     # lat 緯度
         Column("layout", String(50)),                                  # v 格局
         Column("balcony_area", Integer),                               # l 陽台面積
-        Column("parking_note", Float),                                 # es 車位備註
+        Column("parking_note", String(20)),                                 # es 車位備註
         Column("auxiliary_area", Integer),                             # k 附屬建物面積
         Column("record_id", Integer),                                  # id 資料編號
         Column("basement_floors", String(50)),                         # m 地下層數
@@ -59,22 +59,25 @@ def upload_data_to_mysql(df: pd.DataFrame):
         Column("unit_price", Integer),                                 # unit 單價
         Column("community_id", String(50)),                            # commid 社區代碼
         Column("floor", String(50)),                                   # f 樓層
-        Column("has_main_parking", String(50)),          # 對應 parkmain：是否有主車位  
-        Column("building_name_mark", String(50)),     # 對應 mark：建物名稱標示或備註  
-        Column("elevator_type", String(50)),          # 對應 el：電梯類型（有無或型式）
+        Column("has_main_parking", String(50)),                        # 對應 parkmain：是否有主車位
+        Column("building_name_mark", String(50)),                      # 對應 mark：建物名稱標示或備註
+        Column("elevator_type", String(50)),                           # 對應 el：電梯類型（有無或型式）
         Column("main_area", Integer),                                  # j 主建物面積
         Column("land_use_zone", String(50)),                           # AA11 使用分區
-        Column("layout_note", Float),                                  # bs 建物現況格局備註
+        Column("layout_note", String(50)),                                  # bs 建物現況格局備註
         Column("transaction_date", String(50)),                        # e 成交日期
         Column("parking_type_code", Integer),                          # cp 車位型態代碼
         Column("image_type", String(50)),                              # pimg 圖片類型
-        Column("address", String(50)),                                 # a 地址
+        Column("address", String(150)),                                 # a 地址
         Column("city_code", String(50), primary_key=True),             # city 縣市代碼
         Column("community_name", String(50)),                          # bn 社區名稱
-        Column("hash", String(50)),                                    # sq 加密碼
+        Column("hash", String(150)),                                    # sq 加密碼
         Column("building_type", String(50)),                           # b 建物型態
-        Column("building_note", Integer),                              # fi 建物備註
+        Column("building_note", String(50)),                           # fi 建物備註
         Column("land_use_type", String(50)),                           # AA12 使用類別
+        Column("house_number", String(50)),                            # 建物門牌（bu）
+        Column("declared_area", String(50)),                           # 公告建坪（cinfo）
+        Column("material", String(50)),                                # 建材（ma）
     )
     
     # ✅ 自動建立資料表（如果不存在才建立）
@@ -104,10 +107,10 @@ def crawler_actual_sale_price(city:str):
     SECONDS_DELAY = 5 # 等待網頁載入的秒數
     REQUEST_TIMEOUT = 60 # requests 的逾時時間
     DIRECTORY = 'data'
-    # #PATH_CITIES_FILE = "os.environ.get(
+    # PATH_CITIES_FILE = os.environ.get(
     #     "CITIES_FILE_PATH", 
     #     '/actual_price_registration_data/cities.json'
-    # )"
+    # )
     PATH_CITIES_FILE = '/home/pinyu/destination/crawler_actual_price_registration_data/cities.json'  # 城市與行政區資料檔案
     URL_INDEX = 'https://lvr.land.moi.gov.tw/jsp/list.jsp'
 
@@ -227,21 +230,34 @@ def crawler_actual_sale_price(city:str):
 
     # ref: https://www.selenium.dev/selenium/docs/api/py/webdriver_chromium/selenium.webdriver.chromium.webdriver.html
     # 啟用 Performance Log
-    options = uc.ChromeOptions()
-    options.add_argument('--headless=new')  # ✅ 新版 headless 模式，舊的會崩
-    options.add_argument('--disable-gpu')
-    options.add_argument('--no-sandbox')
-    options.add_argument('--disable-blink-features=AutomationControlled')
-    options.add_argument('--disable-dev-shm-usage')
-    options.set_capability('goog:loggingPrefs', {'performance': 'ALL'})
+    def get_driver():
+        options = uc.ChromeOptions()
+        options.add_argument('--headless=new')
+        options.add_argument('--disable-gpu')
+        options.add_argument('--no-sandbox')
+        options.add_argument('--disable-blink-features=AutomationControlled')
+        options.add_argument('--disable-dev-shm-usage')
+        options.set_capability('goog:loggingPrefs', {'performance': 'ALL'})
+        return uc.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+    
+    # options = uc.ChromeOptions()
+    # options.add_argument('--headless=new')  # ✅ 新版 headless 模式，舊的會崩
+    # options.add_argument('--disable-gpu')
+    # options.add_argument('--no-sandbox')
+    # options.add_argument('--disable-blink-features=AutomationControlled')
+    # options.add_argument('--disable-dev-shm-usage')
+    # options.set_capability('goog:loggingPrefs', {'performance': 'ALL'})
 
-    # options.add_argument('--headless') # 可選
-    driver_path = ChromeDriverManager().install()
-    service = Service(driver_path)
-    driver = uc.Chrome(
-        service=Service(ChromeDriverManager().install()),
-        options=options
-    )
+    # # options.add_argument('--headless') # 可選
+    # driver_path = ChromeDriverManager().install()
+    # service = Service(driver_path)
+    # driver = uc.Chrome(
+    #     service=Service(ChromeDriverManager().install()),
+    #     options=options
+    # )
+    driver = get_driver()
+
+    # driver = uc.Chrome(options=options)
 
     # 啟用 Network domain 並設定要阻擋的 URL
     driver.execute_cdp_cmd("Network.enable", {})
@@ -280,45 +296,45 @@ def crawler_actual_sale_price(city:str):
 
     #try
     
-    CITY_NAME = f"{queries[0]['city'].get('name')}"
-    DISTRICT_NAME = f"{queries[0]['town'].get('name')}"
-    dir_path = os.path.join("sale_price_data", CITY_NAME)
-    if not os.path.exists(dir_path):
-        os.makedirs(dir_path)
-    file_path = os.path.join(dir_path, f'{DISTRICT_NAME}.json')
+    # CITY_NAME = f"{queries[0]['city'].get('name')}"
+    # DISTRICT_NAME = f"{queries[0]['town'].get('name')}"
+    # dir_path = os.path.join("sale_price_data", CITY_NAME)
+    # if not os.path.exists(dir_path):
+    #     os.makedirs(dir_path)
+    # file_path = os.path.join(dir_path, f'{DISTRICT_NAME}.json')
     
-    if os.path.exists(file_path):
-        print(f"File already exists for {CITY_NAME} {DISTRICT_NAME}, skipping...")
+    # if os.path.exists(file_path):
+    #     print(f"File already exists for {CITY_NAME} {DISTRICT_NAME}, skipping...")
     
 
-        #print(f"Query for {queries['town']['name']} at URL: {queries['url']}")
-
-        try:
-            response = requests.get(queries[0]['url'], timeout=REQUEST_TIMEOUT)
-        except Exception as e:
-            print(f"Error fetching data for {CITY_NAME} {DISTRICT_NAME} at URL: {queries[0]['url']}, Error: {e}")
-        
-
-    # # 透過 requests 模組發送 GET 請求，並儲存資料
-    # for query in queries:
-    #     CITY_NAME = f"{query['city'].get('name')}"
-    #     DISTRICT_NAME = f"{query['town'].get('name')}"
-    #     dir_path = os.path.join("sale_price_data", CITY_NAME)
-    #     if not os.path.exists(dir_path):
-    #         os.makedirs(dir_path)
-    #     file_path = os.path.join(dir_path, f'{DISTRICT_NAME}.json')
-        
-    #     if os.path.exists(file_path):
-    #         print(f"File already exists for {CITY_NAME} {DISTRICT_NAME}, skipping...")
-    #         continue
-
-    #     print(f"Query for {query['town']['name']} at URL: {query['url']}")
+    #     #print(f"Query for {queries['town']['name']} at URL: {queries['url']}")
 
     #     try:
-    #         response = requests.get(query['url'], timeout=REQUEST_TIMEOUT)
+    #         response = requests.get(queries[0]['url'], timeout=REQUEST_TIMEOUT)
     #     except Exception as e:
-    #         print(f"Error fetching data for {CITY_NAME} {DISTRICT_NAME} at URL: {query['url']}, Error: {e}")
-    #         continue
+    #         print(f"Error fetching data for {CITY_NAME} {DISTRICT_NAME} at URL: {queries[0]['url']}, Error: {e}")
+        
+
+    # 透過 requests 模組發送 GET 請求，並儲存資料
+    for query in queries:
+        CITY_NAME = f"{query['city'].get('name')}"
+        DISTRICT_NAME = f"{query['town'].get('name')}"
+        dir_path = os.path.join("sale_price_data", CITY_NAME)
+        if not os.path.exists(dir_path):
+            os.makedirs(dir_path)
+        file_path = os.path.join(dir_path, f'{DISTRICT_NAME}.json')
+        
+        if os.path.exists(file_path):
+            print(f"File already exists for {CITY_NAME} {DISTRICT_NAME}, skipping...")
+            continue
+
+        print(f"Query for {query['town']['name']} at URL: {query['url']}")
+
+        try:
+            response = requests.get(query['url'], timeout=REQUEST_TIMEOUT)
+        except Exception as e:
+            print(f"Error fetching data for {CITY_NAME} {DISTRICT_NAME} at URL: {query['url']}, Error: {e}")
+            continue
 
         # 欄位重新命名
         column_mapping = {
@@ -368,7 +384,7 @@ def crawler_actual_sale_price(city:str):
         "el": "elevator_type",               # 電梯型式
         }
 
-        # 要轉成整數的欄位（依照你給的英文欄位）
+        # 要轉成整數的欄位
         INT_FIELDS = {
             "total_price",         # tp
             "total_price_unit",    # punit
@@ -383,7 +399,7 @@ def crawler_actual_sale_price(city:str):
             "parking_type_code",   # cp
             "unit_price",          # unit
             "building_note",       # fi
-            "has_main_parking",    # parkmain]
+            "has_main_parking",    # parkmain
         }
 
         if response.status_code == 200:
@@ -421,6 +437,7 @@ def crawler_actual_sale_price(city:str):
 
             # 用 pandas 讀取 NDJSON 檔案
             df = pd.read_json(file_path, lines=True)
+            df = df.fillna('0')
 
             # 上傳到 MySQL
             upload_data_to_mysql(df)

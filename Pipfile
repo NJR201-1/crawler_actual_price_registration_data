@@ -22,6 +22,8 @@ webdriver-manager = "*"
 undetected-chromedriver = "*"
 fastapi = "*"
 datetime = "*"
+kombu = "*"
+configparser = "*"
 
 [dev-packages]
 

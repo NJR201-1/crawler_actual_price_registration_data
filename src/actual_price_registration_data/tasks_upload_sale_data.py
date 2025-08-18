@@ -16,6 +16,62 @@ import json
 import os
 import re
 
+def clean_and_convert_data(df: pd.DataFrame, column_mapping: dict, int_fields: set) -> pd.DataFrame:
+    """Clean and convert data types for database insertion"""
+    
+    # First, rename columns
+    df_cleaned = df.rename(columns=column_mapping)
+    
+    # Function to clean numeric strings
+    def clean_numeric(value):
+        if pd.isna(value) or value == '':
+            return None
+        if isinstance(value, str):
+            # Remove commas and other non-numeric characters except decimal point
+            cleaned = value.replace(',', '').replace('$', '').strip()
+            if cleaned == '' or cleaned == '-':
+                return None
+            try:
+                # Try to convert to int first, then float
+                if '.' in cleaned:
+                    return float(cleaned)
+                else:
+                    return int(cleaned)
+            except ValueError:
+                return None
+        return value
+    
+    # Apply cleaning to integer fields
+    for field in int_fields:
+        if field in df_cleaned.columns:
+            df_cleaned[field] = df_cleaned[field].apply(clean_numeric)
+    
+    # Handle specific field conversions
+    # Convert float fields
+    float_fields = ['latitude', 'longitude']
+    for field in float_fields:
+        if field in df_cleaned.columns:
+            df_cleaned[field] = pd.to_numeric(df_cleaned[field], errors='coerce')
+    
+    # Ensure string fields are properly handled
+    string_fields = [
+        'town_code', 'usage', 'transaction_type', 'note', 'transfer_area', 
+        'registration_id', 'price_message', 'object_type', 'layout', 
+        'parking_note', 'basement_floors', 'community_id', 'floor',
+        'has_main_parking', 'building_name_mark', 'elevator_type',
+        'land_use_zone', 'layout_note', 'transaction_date', 'image_type',
+        'address', 'city_code', 'community_name', 'hash', 'building_type',
+        'building_note', 'land_use_type', 'house_number', 'declared_area', 'material'
+    ]
+    
+    for field in string_fields:
+        if field in df_cleaned.columns:
+            df_cleaned[field] = df_cleaned[field].astype(str).replace('nan', '')
+            df_cleaned[field] = df_cleaned[field].replace('None', '')
+    
+    return df_cleaned
+
+
 def upload_data_to_mysql(df: pd.DataFrame):
     # 定義資料庫連線字串（MySQL 資料庫）
     # 格式：mysql+pymysql://使用者:密碼@主機:port/資料庫名稱
@@ -54,8 +110,8 @@ def upload_data_to_mysql(df: pd.DataFrame):
     actual_price_registration_data = Table(
         "HouseSalePrice",
         metadata,
-        Column("total_price", BigInteger, primary_key=True),              # tp 總價
-        Column("town_code", String(50), primary_key=True),             # town 鄉鎮市區代碼
+        Column("total_price", BigInteger),              # tp 總價
+        Column("town_code", String(50)),             # town 鄉鎮市區代碼
         Column("total_price_unit", BigInteger),                        # punit 總價單位
         Column("unit_price_unit", Integer),                            # tunit 單價單位
         Column("usage", String(50)),                                   # pu 使用用途
@@ -89,7 +145,7 @@ def upload_data_to_mysql(df: pd.DataFrame):
         Column("parking_type_code", Integer),                          # cp 車位型態代碼
         Column("image_type", String(50)),                              # pimg 圖片類型
         Column("address", String(150)),                                 # a 地址
-        Column("city_code", String(50), primary_key=True),             # city 縣市代碼
+        Column("city_code", String(50)),             # city 縣市代碼
         Column("community_name", String(50)),                          # bn 社區名稱
         Column("hash", String(150)),                                    # sq 加密碼
         Column("building_type", String(50)),                           # b 建物型態
@@ -102,38 +158,8 @@ def upload_data_to_mysql(df: pd.DataFrame):
     
     # ✅ 自動建立資料表（如果不存在才建立）
     metadata.create_all(engine)
-    # 遍歷 DataFrame 的每一列資料
-    for _, row in df.iterrows():
-        # 使用 SQLAlchemy 的 insert 語句建立插入語法
-        insert_stmt = insert(actual_price_registration_data).values(**row.to_dict())
-
-        # 加上 on_duplicate_key_update 的邏輯：
-        # 若主鍵重複（id 已存在），就更新 name 與 score 欄位為新值
-        update_stmt = insert_stmt.on_duplicate_key_update(
-            **{
-                col.name: insert_stmt.inserted[col.name]
-                for col in actual_price_registration_data.columns
-            }
-        )
-
-        # 執行 SQL 語句，寫入資料庫
-        with engine.begin() as conn:
-            result = conn.execute(update_stmt)
-            print(f"Rows affected: {result.rowcount}")
 
 
-# 註冊 task, 有註冊的 task 才可以變成任務發送給 rabbitmq
-@app.task()
-def crawler_get_data(city: str):
-    # 讀取城市與行政區資料
-    with open('/home/pinyu/destination/actual_price_registration_data/cities.json', 'r', encoding='utf-8') as f:
-        cities = json.load(f)
-
-    # 找到每個行政區已下載的歷史價格(.json)
-    PATH_CITIES_FILE = '/home/pinyu/destination/actual_price_registration_data/data'
-    print(type(cities[0]))
-    #try
-    # 欄位重新命名
     column_mapping = {
         "AA11": "land_use_zone",       # 使用分區
         "AA12": "land_use_type",       # 使用類別
@@ -181,7 +207,55 @@ def crawler_get_data(city: str):
         "el": "elevator_type",               # 電梯型式
         }
 
-        # 要轉成整數的欄位
+    int_fields = {
+        "total_price", "total_price_unit", "unit_price_unit", "total_floors",
+        "total_transfer_area", "parking_price", "balcony_area", "auxiliary_area",
+        "record_id", "main_area", "parking_type_code", "unit_price"
+    }
+    
+    # Clean and convert the data
+    df_cleaned = clean_and_convert_data(df, column_mapping, int_fields)
+    
+    # 遍歷 DataFrame 的每一列資料
+    for _, row in df_cleaned.iterrows():
+        try:
+            # Convert row to dict and remove NaN values
+            row_dict = row.to_dict()
+            
+            # Replace NaN with None for database
+            row_dict = {k: (None if pd.isna(v) else v) for k, v in row_dict.items()}
+            
+            insert_stmt = insert(actual_price_registration_data).values(**row_dict)
+            
+            update_stmt = insert_stmt.on_duplicate_key_update(
+                **{
+                    col.name: insert_stmt.inserted[col.name]
+                    for col in actual_price_registration_data.columns
+                }
+            )
+            
+            with engine.begin() as conn:
+                result = conn.execute(update_stmt)
+                #print(f"Rows affected: {result.rowcount}")
+                
+        except Exception as e:
+            print(f"Error inserting row: {e}")
+            print(f"Problematic row data: {row_dict}")
+            continue
+
+
+# 註冊 task, 有註冊的 task 才可以變成任務發送給 rabbitmq
+@app.task()
+def crawler_get_data(city: str):
+    # 讀取城市與行政區資料
+    with open('/home/pinyu/destination/actual_price_registration_data/cities.json', 'r', encoding='utf-8') as f:
+        cities = json.load(f)
+
+    # 找到每個行政區已下載的歷史價格(.json)
+    PATH_CITIES_FILE = '/home/pinyu/destination/actual_price_registration_data/data'
+    print(type(cities[0]))
+    #try
+    # 欄位重新命名
     INT_FIELDS = {
             "total_price",         # tp
             "total_price_unit",    # punit
@@ -205,32 +279,11 @@ def crawler_get_data(city: str):
         selected_file = f"{PATH_CITIES_FILE}/{CITY_NAME}/{DISTRICT_NAME}.json"
         with open(selected_file, 'r', encoding='utf-8') as f:
             sale_price_history = json.load(f)
-            # # 字串處理
-            # ndjson_content1 = re.sub(r'[\[\]]', '', sale_price_history) 
-            # ndjson_content2 = re.sub(r'\},\{', '}\n{', ndjson_content1)
-            df = pd.DataFrame(sale_price_history[:3])
-        # 1. 重新命名欄位（根據你的 column_mapping）
-            df.rename(columns=column_mapping, inplace=True)
-
-            # 2. 把特定欄位轉成整數（有些欄位可能是字串，需要轉型）
-            for col in INT_FIELDS:
-                if col in df.columns:
-                    # 轉換失敗時用 NaN
-                    df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0).astype(int)
-
-            #df = pd.DataFrame(sale_price_history)
+            df = pd.DataFrame(sale_price_history)
+       
             print(df)
             upload_data_to_mysql(df)
             break
-        #logger.info(f"uploading {city['name']} - {district['name']}")
 
-    # for city in cities[0]:
-    #     for district in city['districts']:
-    #         selected_file = f"{PATH_CITIES_FILE}/{city['name']}/{district['name']}.json"
-    #         with open(selected_file, 'r', encoding='utf-8') as f:
-    #             sale_price_history = json.load(f)
-
-    #         df = pd.DataFrame(sale_price_history)
-    #         print(df)
-    #         upload_data_to_mysql(df)
-    #         logger.info(f"uploading {city['name']} - {district['name']}")
+    # 上傳成功後，輸出 log 訊息
+    logger.info("upload success")
